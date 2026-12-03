@@ -408,12 +408,53 @@ export function createSuperAppApi(config: ApiClientConfig) {
       list: () => http.request<ApiResponse<ServiceRegistryEntry[]>>('/service-registry'),
     },
     services: {
-      list: (category?: string) =>
-        http.request<ApiResponse<unknown[]>>(
-          category ? `/services?category=${encodeURIComponent(category)}` : '/services',
-        ),
+      list: (
+        params?:
+          | string
+          | {
+              category?: string;
+              q?: string;
+              city?: string;
+              minPrice?: number;
+              maxPrice?: number;
+              availableOnly?: boolean;
+              sortBy?: string;
+              page?: number;
+              limit?: number;
+            },
+      ) => {
+        if (!params) return http.request<ApiResponse<unknown[]>>('/services');
+        if (typeof params === 'string') {
+          return http.request<ApiResponse<unknown[]>>(
+            `/services?category=${encodeURIComponent(params)}`,
+          );
+        }
+        const qs = new URLSearchParams();
+        if (params.category) qs.set('category', params.category);
+        if (params.q) qs.set('q', params.q);
+        if (params.city) qs.set('city', params.city);
+        if (params.minPrice !== undefined) qs.set('minPrice', String(params.minPrice));
+        if (params.maxPrice !== undefined) qs.set('maxPrice', String(params.maxPrice));
+        if (params.availableOnly !== undefined) qs.set('availableOnly', String(params.availableOnly));
+        if (params.sortBy) qs.set('sortBy', params.sortBy);
+        if (params.page) qs.set('page', String(params.page));
+        if (params.limit) qs.set('limit', String(params.limit));
+        const queryStr = qs.toString();
+        return http.request<ApiResponse<unknown[]>>(queryStr ? `/services?${queryStr}` : '/services');
+      },
       getById: (id: string) =>
         http.request<ApiResponse<unknown>>(`/services/${encodeURIComponent(id)}`),
+      favorites: () => http.request<ApiResponse<unknown[]>>('/services/favorites/me'),
+      saveFavorite: (id: string) =>
+        http.request<ApiResponse<{ saved: boolean; vendorServiceId: string }>>(
+          `/services/${encodeURIComponent(id)}/favorite`,
+          { method: 'POST' },
+        ),
+      removeFavorite: (id: string) =>
+        http.request<ApiResponse<{ saved: boolean; vendorServiceId: string }>>(
+          `/services/${encodeURIComponent(id)}/favorite`,
+          { method: 'DELETE' },
+        ),
       mine: () => http.request<ApiResponse<unknown[]>>('/services/mine'),
       create: (body: {
         categorySlug: string;
@@ -421,16 +462,46 @@ export function createSuperAppApi(config: ApiClientConfig) {
         description?: string;
         basePrice: number;
         durationLabel?: string;
+        imageUrl?: string;
+        serviceAreas?: string[];
+        availabilityDays?: string[];
+        slotStartHour?: number;
+        slotEndHour?: number;
+        submitForApproval?: boolean;
       }) =>
         http.request<ApiResponse<unknown>>('/services', {
           method: 'POST',
           body: JSON.stringify(body),
         }),
-      update: (id: string, body: { basePrice?: number; isActive?: boolean }) =>
+      update: (
+        id: string,
+        body: {
+          categorySlug?: string;
+          name?: string;
+          description?: string;
+          durationLabel?: string;
+          basePrice?: number;
+          isActive?: boolean;
+          imageUrl?: string;
+          serviceAreas?: string[];
+          availabilityDays?: string[];
+          slotStartHour?: number;
+          slotEndHour?: number;
+        },
+      ) =>
         http.request<ApiResponse<unknown>>(`/services/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           body: JSON.stringify(body),
         }),
+      submitForApproval: (id: string) =>
+        http.request<ApiResponse<unknown>>(`/services/${encodeURIComponent(id)}/submit`, {
+          method: 'POST',
+        }),
+      remove: (id: string) =>
+        http.request<ApiResponse<{ id: string; deleted: boolean; deactivated: boolean }>>(
+          `/services/${encodeURIComponent(id)}`,
+          { method: 'DELETE' },
+        ),
     },
     products: {
       list: (category?: string) =>
@@ -552,6 +623,10 @@ export function createSuperAppApi(config: ApiClientConfig) {
       listMine: () => http.request<ApiResponse<unknown[]>>('/notifications/me'),
       markRead: (id: string) =>
         http.request<ApiResponse<unknown>>(`/notifications/me/${id}/read`, { method: 'PATCH' }),
+      markAllRead: () =>
+        http.request<ApiResponse<{ markedCount: number }>>('/notifications/me/read-all', {
+          method: 'PATCH',
+        }),
     },
     search: {
       query: (input: string | SearchQueryInput, legacyCategory?: string) => {
@@ -661,6 +736,13 @@ export function createSuperAppApi(config: ApiClientConfig) {
           method: 'POST',
           body: formData,
         }),
+      uploadServiceImage: (file: File) => {
+        const form = new FormData();
+        form.append('file', file);
+        return http.request<
+          ApiResponse<{ filename: string; mimeType: string; sizeBytes: number; imageUrl: string }>
+        >('/uploads/service-image', { method: 'POST', body: form });
+      },
       myDocuments: (page = 1, limit = 20) =>
         http.request<ApiResponse<unknown[]>>(`/uploads/documents/me?page=${page}&limit=${limit}`),
       verifyDocument: (id: string, status: 'VERIFIED' | 'REJECTED', notes?: string) =>
@@ -687,6 +769,55 @@ export function createSuperAppApi(config: ApiClientConfig) {
         }),
       coupons: () => http.request<ApiResponse<unknown[]>>('/admin/coupons'),
       auditLogs: () => http.request<ApiResponse<unknown[]>>('/admin/audit-logs'),
+      services: (params?: {
+        approvalStatus?: string;
+        vendorId?: string;
+        category?: string;
+        q?: string;
+        page?: number;
+        limit?: number;
+      }) => {
+        const qs = new URLSearchParams();
+        if (params?.approvalStatus) qs.set('approvalStatus', params.approvalStatus);
+        if (params?.vendorId) qs.set('vendorId', params.vendorId);
+        if (params?.category) qs.set('category', params.category);
+        if (params?.q) qs.set('q', params.q);
+        if (params?.page) qs.set('page', String(params.page));
+        if (params?.limit) qs.set('limit', String(params.limit));
+        const str = qs.toString();
+        return http.request<ApiResponse<unknown[]>>(str ? `/admin/services?${str}` : '/admin/services');
+      },
+      reviewService: (id: string, body: { status: 'APPROVED' | 'REJECTED'; rejectionReason?: string }) =>
+        http.request<ApiResponse<unknown>>(`/admin/services/${encodeURIComponent(id)}/review`, {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        }),
+      setServiceStatus: (id: string, isActive: boolean) =>
+        http.request<ApiResponse<unknown>>(`/admin/services/${encodeURIComponent(id)}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ isActive }),
+        }),
+      bookings: (params?: {
+        status?: string;
+        vendorId?: string;
+        q?: string;
+        page?: number;
+        limit?: number;
+      }) => {
+        const qs = new URLSearchParams();
+        if (params?.status) qs.set('status', params.status);
+        if (params?.vendorId) qs.set('vendorId', params.vendorId);
+        if (params?.q) qs.set('q', params.q);
+        if (params?.page) qs.set('page', String(params.page));
+        if (params?.limit) qs.set('limit', String(params.limit));
+        const str = qs.toString();
+        return http.request<ApiResponse<unknown[]>>(str ? `/admin/bookings?${str}` : '/admin/bookings');
+      },
+      updateBookingStatus: (id: string, status: string) =>
+        http.request<ApiResponse<unknown>>(`/admin/bookings/${encodeURIComponent(id)}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status }),
+        }),
     },
   };
 }

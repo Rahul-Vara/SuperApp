@@ -10,9 +10,25 @@ import {
   POPULAR_SERVICES,
 } from '@/data/homeFeed';
 import { useCustomerStore } from '@/store/useCustomerStore';
+import {
+  useFavoriteServicesQuery,
+  useRemoveFavoriteServiceMutation,
+} from '@/hooks/useSuperAppQueries';
 
 export function WishlistPage() {
-  const { favoriteIds, toggleFavorite, addToCart, setCartOpen } = useCustomerStore();
+  const { currentUser, favoriteIds, toggleFavorite, addToCart, setCartOpen } = useCustomerStore();
+  const isRealUser = Boolean(currentUser && !currentUser.id.startsWith('preview-'));
+  const { data: backendFavRes } = useFavoriteServicesQuery(isRealUser);
+  const removeBackendFav = useRemoveFavoriteServiceMutation();
+  const backendSavedServices = Array.isArray(backendFavRes?.data)
+    ? (backendFavRes.data as Array<{
+        id: string;
+        name: string;
+        basePrice: number;
+        durationLabel: string;
+        vendor?: { businessName?: string; city?: string } | null;
+      }>)
+    : [];
 
   const savedProducts = QUICK_GROCERY_ITEMS.filter((i) => favoriteIds.includes(i.id));
   const savedRestaurants = RESTAURANT_DISCOVERY.filter((r) => favoriteIds.includes(r.id));
@@ -20,7 +36,11 @@ export function WishlistPage() {
   const savedServices = POPULAR_SERVICES.filter((p) => favoriteIds.includes(p.id));
 
   const totalCount =
-    savedProducts.length + savedRestaurants.length + savedShows.length + savedServices.length;
+    backendSavedServices.length +
+    savedProducts.length +
+    savedRestaurants.length +
+    savedShows.length +
+    savedServices.length;
 
   return (
     <div className="space-y-6">
@@ -51,6 +71,42 @@ export function WishlistPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {backendSavedServices.map((srv) => (
+            <Card key={srv.id} className="p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <Badge variant="secondary">Saved Service</Badge>
+                  <Link
+                    to={`/services/${srv.id}`}
+                    className="mt-2 block font-display text-base font-bold hover:text-orange-600 dark:hover:text-orange-400"
+                  >
+                    {srv.name}
+                  </Link>
+                  <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                    {srv.vendor?.businessName ?? 'Verified Partner'} • {srv.durationLabel}
+                  </p>
+                </div>
+                <div className="font-display text-sm font-extrabold">
+                  {formatCurrency(srv.basePrice)}
+                </div>
+              </div>
+              <div className="flex justify-between gap-2 border-t border-[#EAE2D6] pt-3 dark:border-[#2B252E]">
+                <Link to={`/services/${srv.id}`}>
+                  <Button size="sm" variant="outline">
+                    View Service
+                  </Button>
+                </Link>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={removeBackendFav.isPending}
+                  onClick={() => void removeBackendFav.mutateAsync(srv.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Remove
+                </Button>
+              </div>
+            </Card>
+          ))}
           {savedProducts.map((item) => (
             <Card key={item.id} className="overflow-hidden p-4 space-y-3">
               <div className="h-36 overflow-hidden rounded-2xl bg-stone-100 dark:bg-[#241F29]">

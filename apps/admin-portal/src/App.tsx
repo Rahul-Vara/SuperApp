@@ -12,6 +12,7 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { CategoriesPage } from '@/pages/CategoriesPage';
 import { VendorsPage } from '@/pages/VendorsPage';
 import { ServicesPage } from '@/pages/ServicesPage';
+import { BookingsPage } from '@/pages/BookingsPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { RbacAndSessionsPage } from '@/pages/RbacAndSessionsPage';
@@ -177,6 +178,7 @@ export function App() {
               <Route path="/categories" element={<CategoriesPage />} />
               <Route path="/vendors" element={<VendorsPage />} />
               <Route path="/services" element={<ServicesPage />} />
+              <Route path="/bookings" element={<BookingsPage />} />
               <Route path="/users" element={<UsersPage />} />
               <Route path="/rbac" element={<RbacAndSessionsPage />} />
               <Route path="/settings" element={<SettingsPage />} />

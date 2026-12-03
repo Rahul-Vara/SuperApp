@@ -9,6 +9,7 @@ import { LoginPage } from '@/pages/LoginPage';
 import { OverviewPage } from '@/pages/OverviewPage';
 import { OrdersPage } from '@/pages/OrdersPage';
 import { BookingsPage } from '@/pages/BookingsPage';
+import { NotificationsPage } from '@/pages/NotificationsPage';
 import { ProductsPage } from '@/pages/ProductsPage';
 import { ServicesPage } from '@/pages/ServicesPage';
 import { CustomersPage } from '@/pages/CustomersPage';
@@ -93,6 +94,7 @@ export function App() {
               <Route path="/" element={<OverviewPage />} />
               <Route path="/orders" element={<OrdersPage />} />
               <Route path="/bookings" element={<BookingsPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/customers" element={<CustomersPage />} />

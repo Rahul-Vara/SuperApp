@@ -14,6 +14,7 @@ import {
   PaymentMethod,
   PaymentStatus,
   Prisma,
+  ServiceApprovalStatus,
   TransactionType,
   VendorStatus,
 } from '@prisma/client';
@@ -801,10 +802,40 @@ export class OrdersService {
     if (
       !service ||
       !service.isActive ||
+      service.approvalStatus !== ServiceApprovalStatus.APPROVED ||
       !service.vendor.isVerified ||
       service.vendor.status !== VendorStatus.APPROVED
     ) {
       throw new NotFoundException('Service offering not found or vendor is not approved');
+    }
+
+    const svcStartHour = service.slotStartHour ?? BOOKING_WINDOW_START_HOUR_IST;
+    const svcEndHour = service.slotEndHour ?? BOOKING_WINDOW_END_HOUR_IST;
+    if (istHour < svcStartHour || istHour >= svcEndHour) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'OUTSIDE_SERVICE_AVAILABILITY_HOURS',
+        message: `This service accepts bookings between ${svcStartHour}:00 and ${svcEndHour}:00 IST`,
+      });
+    }
+
+    const istDay = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
+      weekday: 'short',
+    })
+      .format(scheduledDate)
+      .toUpperCase()
+      .slice(0, 3);
+    if (
+      Array.isArray(service.availabilityDays) &&
+      service.availabilityDays.length > 0 &&
+      !service.availabilityDays.includes(istDay)
+    ) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'SERVICE_UNAVAILABLE_ON_DAY',
+        message: `This service is not available on ${istDay}`,
+      });
     }
 
     const durationMinutes = parseServiceDurationMinutes(service.durationLabel);
@@ -869,6 +900,21 @@ export class OrdersService {
         },
       });
 
+      await tx.notification.createMany({
+        data: [
+          {
+            userId: service.vendor.userId,
+            title: `New Booking ${bookingCode}`,
+            body: `Customer booked ${service.name} for ${scheduledDate.toISOString()}.`,
+          },
+          {
+            userId: customerId,
+            title: `Booking ${bookingCode} Scheduled`,
+            body: `Your booking for ${service.name} with ${service.vendor.businessName} is scheduled.`,
+          },
+        ],
+      });
+
       return saved;
     });
 
@@ -924,6 +970,14 @@ export class OrdersService {
           stepKey: status,
           title: `Booking ${status.toLowerCase()}`,
           description: `Booking status updated to ${status}.${refundNotice}`,
+        },
+      });
+
+      await tx.notification.create({
+        data: {
+          userId: existing.customerId,
+          title: `Booking ${existing.bookingCode} ${status}`,
+          body: `Your booking for ${existing.vendorService.name} is now ${status}.${refundNotice}`,
         },
       });
 
@@ -983,6 +1037,14 @@ export class OrdersService {
         },
       });
 
+      await tx.notification.create({
+        data: {
+          userId: existing.vendor.userId,
+          title: `Booking ${existing.bookingCode} Cancelled`,
+          body: `Customer cancelled booking for ${existing.vendorService.name}.`,
+        },
+      });
+
       return tx.booking.findUniqueOrThrow({
         where: { id },
         include: { vendorService: true, vendor: true, payments: true },
@@ -990,5 +1052,49 @@ export class OrdersService {
     });
 
     return this.serializeBooking(updated);
+  }
+
+  async listAdminBookings(query?: {
+    status?: BookingStatus;
+    vendorId?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    this.ensureDb();
+    const { page, limit, skip } = normalizePagination(query);
+    const q = query?.q?.trim();
+    const where: Prisma.BookingWhereInput = {
+      ...(query?.status ? { status: query.status } : {}),
+      ...(query?.vendorId ? { vendorId: query.vendorId } : {}),
+      ...(q
+        ? {
+            OR: [
+              { bookingCode: { contains: q, mode: 'insensitive' } },
+              { customer: { name: { contains: q, mode: 'insensitive' } } },
+              { vendor: { businessName: { contains: q, mode: 'insensitive' } } },
+              { vendorService: { name: { contains: q, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, items] = await Promise.all([
+      this.prisma.booking.count({ where }),
+      this.prisma.booking.findMany({
+        where,
+        include: {
+          vendorService: true,
+          vendor: { select: { id: true, businessName: true, city: true } },
+          customer: { select: { id: true, name: true, email: true } },
+          payments: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+    ]);
+
+    return buildPaginatedResult(items.map((b) => this.serializeBooking(b)), total, page, limit);
   }
 }

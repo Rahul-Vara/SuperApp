@@ -11,7 +11,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "lint": "eslint src",
-    "test": "node --test test/phase2-unit.test.mjs test/phase2-e2e.test.mjs test/phase3-auth.test.mjs",
+    "test": "node --test test/phase2-unit.test.mjs test/phase2-e2e.test.mjs test/phase3-auth.test.mjs test/phase4-milestone1.test.mjs test/phase4-milestone2.test.mjs",
     "test:unit": "node --test test/phase2-unit.test.mjs",
     "test:e2e": "node --test test/phase2-e2e.test.mjs",
     "prisma:generate": "prisma generate",

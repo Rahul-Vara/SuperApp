@@ -69,6 +69,12 @@ export function useCreateVendorServiceMutation() {
       description?: string;
       basePrice: number;
       durationLabel?: string;
+      imageUrl?: string;
+      serviceAreas?: string[];
+      availabilityDays?: string[];
+      slotStartHour?: number;
+      slotEndHour?: number;
+      submitForApproval?: boolean;
     }) => vendorApi.services.create(body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['vendor', 'services'] });
@@ -80,8 +86,48 @@ export function useCreateVendorServiceMutation() {
 export function useUpdateVendorServiceMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { id: string; body: { basePrice?: number; isActive?: boolean } }) =>
-      vendorApi.services.update(vars.id, vars.body),
+    mutationFn: (vars: {
+      id: string;
+      body: {
+        categorySlug?: string;
+        name?: string;
+        description?: string;
+        durationLabel?: string;
+        basePrice?: number;
+        isActive?: boolean;
+        imageUrl?: string;
+        serviceAreas?: string[];
+        availabilityDays?: string[];
+        slotStartHour?: number;
+        slotEndHour?: number;
+      };
+    }) => vendorApi.services.update(vars.id, vars.body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['vendor', 'services'] });
+    },
+  });
+}
+
+export function useSubmitVendorServiceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => vendorApi.services.submitForApproval(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['vendor', 'services'] });
+    },
+  });
+}
+
+export function useUploadServiceImageMutation() {
+  return useMutation({
+    mutationFn: (file: File) => vendorApi.uploads.uploadServiceImage(file),
+  });
+}
+
+export function useDeleteVendorServiceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => vendorApi.services.remove(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['vendor', 'services'] });
     },

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Blocks,
+  CalendarCheck2,
   LayoutDashboard,
   Layers,
   LogOut,
@@ -20,6 +21,7 @@ const ADMIN_LINKS = [
   { to: '/categories', label: 'Category Management', icon: Layers },
   { to: '/vendors', label: 'Vendor Management', icon: Store },
   { to: '/services', label: 'Service Management', icon: Blocks },
+  { to: '/bookings', label: 'Booking Monitoring', icon: CalendarCheck2 },
   { to: '/users', label: 'User Management', icon: Users },
   { to: '/rbac', label: 'RBAC & Sessions', icon: ShieldCheck },
   { to: '/settings', label: 'Platform Settings', icon: Settings },

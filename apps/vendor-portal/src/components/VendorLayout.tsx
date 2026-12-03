@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
+  Bell,
   Briefcase,
   CalendarCheck2,
   IndianRupee,
@@ -20,6 +21,7 @@ const LINKS = [
   { to: '/', label: 'Business Overview', icon: LayoutDashboard },
   { to: '/orders', label: 'Orders Overview', icon: ShoppingCart },
   { to: '/bookings', label: 'Bookings Overview', icon: CalendarCheck2 },
+  { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/products', label: 'Product Management', icon: Package },
   { to: '/services', label: 'Service Management', icon: Briefcase },
   { to: '/customers', label: 'Customer Management', icon: Users },

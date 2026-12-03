@@ -59,3 +59,51 @@ export function useAdminServiceRegistryQuery() {
   });
 }
 
+export function useAdminVendorServicesQuery(params?: {
+  approvalStatus?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}) {
+  return useQuery({
+    queryKey: [
+      'admin',
+      'vendor-services',
+      params?.approvalStatus ?? 'ALL',
+      params?.q ?? '',
+      params?.page ?? 1,
+      params?.limit ?? 20,
+    ],
+    queryFn: () => adminApi.admin.services(params),
+  });
+}
+
+export function useReviewAdminVendorServiceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: {
+      id: string;
+      status: 'APPROVED' | 'REJECTED';
+      rejectionReason?: string;
+    }) =>
+      adminApi.admin.reviewService(vars.id, {
+        status: vars.status,
+        rejectionReason: vars.rejectionReason,
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'vendor-services'] });
+    },
+  });
+}
+
+export function useSetAdminVendorServiceStatusMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; isActive: boolean }) =>
+      adminApi.admin.setServiceStatus(vars.id, vars.isActive),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'vendor-services'] });
+    },
+  });
+}
+

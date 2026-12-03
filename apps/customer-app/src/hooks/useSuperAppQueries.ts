@@ -172,10 +172,70 @@ export function useProductsQuery(category?: string) {
   });
 }
 
-export function useServicesQuery(category?: string) {
+export function useServicesQuery(params?: {
+  category?: string;
+  q?: string;
+  city?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  availableOnly?: boolean;
+  sortBy?: string;
+  page?: number;
+  limit?: number;
+}) {
   return useQuery({
-    queryKey: ['services', 'list', category ?? 'ALL'],
-    queryFn: () => customerApi.services.list(category),
+    queryKey: [
+      'services',
+      'list',
+      params?.category ?? 'ALL',
+      params?.q ?? '',
+      params?.city ?? '',
+      params?.minPrice ?? '',
+      params?.maxPrice ?? '',
+      params?.availableOnly ?? false,
+      params?.sortBy ?? 'newest',
+      params?.page ?? 1,
+      params?.limit ?? 12,
+    ],
+    queryFn: () => customerApi.services.list(params),
+  });
+}
+
+export function useServiceDetailQuery(id?: string) {
+  return useQuery({
+    queryKey: ['services', 'detail', id ?? ''],
+    queryFn: () => customerApi.services.getById(id!),
+    enabled: Boolean(id),
+    retry: false,
+  });
+}
+
+export function useFavoriteServicesQuery(enabled = true) {
+  return useQuery({
+    queryKey: ['services', 'favorites'],
+    queryFn: () => customerApi.services.favorites(),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useSaveFavoriteServiceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => customerApi.services.saveFavorite(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['services', 'favorites'] });
+    },
+  });
+}
+
+export function useRemoveFavoriteServiceMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => customerApi.services.removeFavorite(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['services', 'favorites'] });
+    },
   });
 }
 

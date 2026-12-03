@@ -8,6 +8,7 @@ import { CategoriesPage } from '@/pages/CategoriesPage';
 import { CategoryDetailPage } from '@/pages/CategoryDetailPage';
 import { ProductsPage } from '@/pages/ProductsPage';
 import { ServicesPage } from '@/pages/ServicesPage';
+import { ServiceDetailPage } from '@/pages/ServiceDetailPage';
 import { SearchPage } from '@/pages/SearchPage';
 import { BookingsPage } from '@/pages/BookingsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
@@ -36,6 +37,7 @@ export function App() {
             <Route path="/categories/:slug" element={<CategoryDetailPage />} />
             <Route path="/products" element={<ProductsPage />} />
             <Route path="/services" element={<ServicesPage />} />
+            <Route path="/services/:id" element={<ServiceDetailPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/bookings" element={<RequireAuth><BookingsPage /></RequireAuth>} />
             <Route path="/profile" element={<ProfilePage />} />
