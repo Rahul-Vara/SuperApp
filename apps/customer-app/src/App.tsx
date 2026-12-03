@@ -48,8 +48,8 @@ export function App() {
             <Route path="/wallet" element={<RequireAuth><WalletPage /></RequireAuth>} />
             <Route path="/membership" element={<MembershipPage />} />
             <Route path="/orders" element={<RequireAuth><OrdersPage /></RequireAuth>} />
-            <Route path="/tracking" element={<TrackingPage />} />
-            <Route path="/tracking/:id" element={<TrackingPage />} />
+            <Route path="/tracking" element={<RequireAuth><TrackingPage /></RequireAuth>} />
+            <Route path="/tracking/:id" element={<RequireAuth><TrackingPage /></RequireAuth>} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/wishlist" element={<WishlistPage />} />

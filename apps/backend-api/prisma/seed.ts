@@ -465,7 +465,9 @@ async function main() {
   const homeCategory = await prisma.category.findUnique({ where: { slug: 'home-services' } });
 
   if (allowDemoSeed) {
-    const devSeedPassword = process.env.SEED_DEMO_PASSWORD?.trim() || 'SuperApp@123';
+    const devSeedPassword =
+      process.env.SEED_DEMO_PASSWORD?.trim() ||
+      (await import('node:crypto')).randomBytes(12).toString('base64url');
     const demoPasswordHash = await bcrypt.hash(devSeedPassword, 10);
 
     const vendorUser = await prisma.user.upsert({

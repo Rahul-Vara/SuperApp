@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
   Briefcase,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar, Badge, Button, SuperAppLogo, ThemeToggle } from '@superapp/ui';
+import { vendorApi } from '@/lib/api';
 import { useVendorStore } from '@/store/useVendorStore';
 
 const LINKS = [
@@ -32,6 +34,14 @@ const LINKS = [
 export function VendorLayout({ children }: { children: ReactNode }) {
   const { vendor, logout } = useVendorStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const notifQuery = useQuery({
+    queryKey: ['vendor', 'notifications'],
+    queryFn: () => vendorApi.notifications.listMine(),
+    retry: false,
+  });
+  const unreadNotifs = Array.isArray(notifQuery.data?.data)
+    ? (notifQuery.data.data as Array<{ isRead?: boolean }>).filter((n) => !n.isRead).length
+    : 0;
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">
@@ -63,7 +73,10 @@ export function VendorLayout({ children }: { children: ReactNode }) {
               }
             >
               <Icon className="h-4 w-4 shrink-0" />
-              <span>{label}</span>
+              <span className="flex-1">{label}</span>
+              {to === '/notifications' && unreadNotifs > 0 && (
+                <Badge variant="warning">{unreadNotifs}</Badge>
+              )}
             </NavLink>
           ))}
         </nav>

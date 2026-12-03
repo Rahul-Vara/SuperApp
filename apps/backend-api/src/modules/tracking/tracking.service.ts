@@ -1,39 +1,14 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { UserRole } from '@superapp/types';
 import { PrismaService } from '../../prisma/prisma.module';
 import { EventsGateway } from '../../realtime/realtime.module';
+import { principalHasAnyRole, type AuthenticatedPrincipal } from '../auth/auth.guards';
 import type { CreateTrackingEventDto } from './dto/tracking.dto';
-
-function buildTemplateTimeline(referenceCode: string) {
-  return [
-    {
-      id: `${referenceCode}-step-1`,
-      referenceCode,
-      stepKey: 'CONFIRMED',
-      title: 'Order or booking confirmed',
-      description: `Reference ${referenceCode} verified with fulfillment partner.`,
-      locationLabel: 'Partner Hub',
-      createdAt: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
-    },
-    {
-      id: `${referenceCode}-step-2`,
-      referenceCode,
-      stepKey: 'DISPATCHED',
-      title: 'Assigned for dispatch',
-      description: 'Package sealed and handoff checklist completed.',
-      locationLabel: 'Dispatch Bay',
-      createdAt: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
-    },
-    {
-      id: `${referenceCode}-step-3`,
-      referenceCode,
-      stepKey: 'EN_ROUTE',
-      title: 'Live status channel ready',
-      description: 'Connected to Socket.IO /events stream for milestone updates.',
-      locationLabel: 'In Transit',
-      createdAt: new Date().toISOString(),
-    },
-  ];
-}
 
 @Injectable()
 export class TrackingService {
@@ -42,19 +17,13 @@ export class TrackingService {
     private readonly eventsGateway: EventsGateway,
   ) {}
 
-  async getByReferenceCode(referenceCode: string) {
-    const code = referenceCode.trim().toUpperCase();
-
+  async getByReferenceCode(referenceCode: string, principal: AuthenticatedPrincipal) {
     if (!this.prisma.isConnected) {
-      return {
-        referenceCode: code,
-        source: 'foundation-preview' as const,
-        status: 'EN_ROUTE',
-        notice:
-          'PostgreSQL is not connected; displaying structured milestone template for reference lookup.',
-        events: buildTemplateTimeline(code),
-      };
+      throw new ServiceUnavailableException('Database connection required for tracking lookup');
     }
+
+    const code = referenceCode.trim().toUpperCase();
+    const isAdmin = principalHasAnyRole(principal, [UserRole.ADMIN, UserRole.SUPER_ADMIN]);
 
     const [events, order, booking] = await Promise.all([
       this.prisma.trackingEvent.findMany({
@@ -63,47 +32,99 @@ export class TrackingService {
       }),
       this.prisma.order.findUnique({
         where: { orderNumber: code },
-        include: { vendor: { select: { id: true, businessName: true, city: true } } },
+        include: {
+          vendor: { select: { id: true, userId: true, businessName: true, city: true } },
+        },
       }),
       this.prisma.booking.findUnique({
         where: { bookingCode: code },
         include: {
-          vendor: { select: { id: true, businessName: true, city: true } },
+          vendor: { select: { id: true, userId: true, businessName: true, city: true } },
           vendorService: { select: { id: true, name: true, durationLabel: true } },
         },
       }),
     ]);
 
-    if (events.length === 0 && !order && !booking) {
-      return {
-        referenceCode: code,
-        source: 'preview-template' as const,
-        status: 'SCHEDULED',
-        notice: `Reference ${code} is not yet in database orders/bookings; showing sample milestone flow.`,
-        events: buildTemplateTimeline(code),
-      };
+    if (!order && !booking) {
+      throw new NotFoundException(`Tracking reference '${code}' was not found`);
+    }
+
+    const isOwner =
+      (order && (order.customerId === principal.userId || order.vendor.userId === principal.userId)) ||
+      (booking &&
+        (booking.customerId === principal.userId || booking.vendor.userId === principal.userId));
+
+    if (!isAdmin && !isOwner) {
+      throw new ForbiddenException('You do not have permission to view tracking for this reference');
     }
 
     return {
       referenceCode: code,
       source: 'database' as const,
       status: order?.status ?? booking?.status ?? events[events.length - 1]?.stepKey ?? 'ACTIVE',
-      order,
-      booking,
+      order: order
+        ? {
+            id: order.id,
+            orderNumber: order.orderNumber,
+            status: order.status,
+            vendor: {
+              id: order.vendor.id,
+              businessName: order.vendor.businessName,
+              city: order.vendor.city,
+            },
+          }
+        : null,
+      booking: booking
+        ? {
+            id: booking.id,
+            bookingCode: booking.bookingCode,
+            status: booking.status,
+            scheduledAt: booking.scheduledAt,
+            vendorService: booking.vendorService,
+            vendor: {
+              id: booking.vendor.id,
+              businessName: booking.vendor.businessName,
+              city: booking.vendor.city,
+            },
+          }
+        : null,
       events,
     };
   }
 
-  async appendEvent(referenceCode: string, dto: CreateTrackingEventDto) {
+  async appendEvent(
+    referenceCode: string,
+    dto: CreateTrackingEventDto,
+    principal: AuthenticatedPrincipal,
+  ) {
     if (!this.prisma.isConnected) {
       throw new ServiceUnavailableException('Database connection required to append tracking events');
     }
 
     const code = referenceCode.trim().toUpperCase();
+    const isAdmin = principalHasAnyRole(principal, [UserRole.ADMIN, UserRole.SUPER_ADMIN]);
+
     const [order, booking] = await Promise.all([
-      this.prisma.order.findUnique({ where: { orderNumber: code }, select: { id: true } }),
-      this.prisma.booking.findUnique({ where: { bookingCode: code }, select: { id: true } }),
+      this.prisma.order.findUnique({
+        where: { orderNumber: code },
+        select: { id: true, vendor: { select: { userId: true } } },
+      }),
+      this.prisma.booking.findUnique({
+        where: { bookingCode: code },
+        select: { id: true, vendor: { select: { userId: true } } },
+      }),
     ]);
+
+    if (!order && !booking) {
+      throw new NotFoundException(`Tracking reference '${code}' was not found`);
+    }
+
+    const isVendorOwner =
+      (order && order.vendor.userId === principal.userId) ||
+      (booking && booking.vendor.userId === principal.userId);
+    if (!isAdmin && !isVendorOwner) {
+      throw new ForbiddenException('You do not have permission to update tracking for this reference');
+    }
 
     const created = await this.prisma.trackingEvent.create({
       data: {
